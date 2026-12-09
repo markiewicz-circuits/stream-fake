@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stream Fake">
+<title>Stream Fake</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#111}
+  .shade{position:fixed;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.45) 0%,transparent 22%,transparent 55%,rgba(0,0,0,.65) 100%);pointer-events:none}
+
+  /* Pantalla de inicio */
+  #start{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 30% 20%,#3b1d6e,#0d0716 70%);display:flex;flex-direction:column;justify-content:center;padding:28px;gap:14px;overflow:auto}
+  #start h1{margin:0;font-size:30px;letter-spacing:-.5px}
+  #start p{margin:0;color:#c9bde0;font-size:14px;line-height:1.4}
+  label{font-size:12px;color:#b8a9d6;display:block;margin-bottom:4px}
+  input[type=text],input[type=password]{width:100%;padding:12px;border-radius:10px;border:1px solid #4a3a73;background:#1a1030;color:#fff;font-size:16px}
+  .row{display:flex;align-items:center;gap:8px;font-size:14px;color:#d8ccef}
+  button.go{padding:16px;border:0;border-radius:14px;background:#ff2d55;color:#fff;font-size:18px;font-weight:700}
+  button.go:active{transform:scale(.98)}
+  .mini{font-size:11px;color:#8d7fae}
+  #err{color:#ff8a8a;font-size:13px;min-height:16px}
+
+  /* UI en vivo */
+  #ui{position:fixed;inset:0;display:none;z-index:10;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;align-items:center;gap:8px}
+  .live{background:#ff2d55;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:800;letter-spacing:.5px}
+  .views{background:rgba(0,0,0,.5);border-radius:6px;padding:3px 8px;font-size:12px}
+  .title{font-size:13px;font-weight:600;text-shadow:0 1px 3px #000;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #stop{background:rgba(0,0,0,.5);border:0;color:#fff;width:30px;height:30px;border-radius:50%;font-size:16px}
+  #chat{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 70px);width:72%;max-height:42%;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;
+        -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 30%);mask-image:linear-gradient(to bottom,transparent 0,#000 30%)}
+  .msg{font-size:14px;line-height:1.3;margin-top:5px;text-shadow:0 1px 3px #000;animation:pop .25s ease-out;word-break:break-word}
+  .msg b{margin-right:6px}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  #don{position:absolute;top:calc(env(safe-area-inset-top) + 56px);left:50%;transform:translateX(-50%) scale(.8);width:86%;max-width:380px;background:linear-gradient(135deg,#ffb300,#ff6d00);border-radius:14px;padding:12px 14px;text-align:center;opacity:0;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.5);transition:all .3s}
+  #don.show{opacity:1;transform:translateX(-50%) scale(1)}
+  #don .a{font-size:15px;font-weight:800}
+  #don .t{font-size:14px;margin-top:3px}
+  .heart{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 70px);font-size:26px;animation:fly 2.6s ease-out forwards;pointer-events:none}
+  @keyframes fly{0%{opacity:1;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(var(--dx),-260px) scale(1.2)}}
+  .bottom{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:8px;align-items:center}
+  .fake{flex:1;background:rgba(0,0,0,.45);border-radius:22px;padding:11px 14px;font-size:13px;color:#cfcfcf}
+  #heartBtn{width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.45);font-size:22px}
+  #note{position:absolute;top:calc(env(safe-area-inset-top) + 44px);left:12px;right:12px;font-size:12px;color:#ffd27a;text-align:center;text-shadow:0 1px 2px #000}
+  #heard{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 62px);font-size:10px;color:rgba(255,255,255,.35);text-align:center;display:none}
+</style>
+</head>
+<body>
+
+<video id="cam" playsinline muted autoplay></video>
+<div class="shade"></div>
+
+<div id="start">
+  <h1>🔴 Stream Fake</h1>
+  <p>Parodia entre amigos: vos hablás a la cámara y un chat falso con IA te reacciona. Las donaciones son de mentira (cero plata real).</p>
+  <div>
+    <label>Título del stream</label>
+    <input id="inTitle" type="text" placeholder="Charlando con el chat 🔥" maxlength="50">
+  </div>
+  <div>
+    <label>API key de Anthropic (opcional, si la dejás vacía anda sin IA y gratis)</label>
+    <input id="inKey" type="password" placeholder="sk-ant-..." autocomplete="off">
+  </div>
+  <div class="row"><input id="inTts" type="checkbox"><span>Leer donaciones en voz alta</span></div>
+  <div id="err"></div>
+  <button class="go" id="goBtn">Empezar stream</button>
+  <p class="mini">Tip: abrilo en Safari, tocá Compartir → "Agregar a pantalla de inicio" y se abre como app. Usa la cámara frontal y el micrófono; aceptá los permisos.</p>
+</div>
+
+<div id="ui">
+  <div class="top">
+    <span class="live">EN VIVO</span>
+    <span class="views">👁 <span id="vc">12</span></span>
+    <span class="title" id="ttl"></span>
+    <button id="stop" aria-label="Terminar">✕</button>
+  </div>
+  <div id="note"></div>
+  <div id="don"><div class="a" id="donA"></div><div class="t" id="donT"></div></div>
+  <div id="chat"></div>
+  <div id="heard"></div>
+  <div class="bottom">
+    <div class="fake">Decí algo al chat…</div>
+    <button id="heartBtn">❤️</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k){ try{ return localStorage.getItem(k)||'' }catch(_){ return '' } },
+    set(k,v){ try{ localStorage.setItem(k,v) }catch(_){ } }
+  };
+
+  // ---------- Ajustes guardados ----------
+  $('inTitle').value = store.get('sf_title');
+  $('inKey').value = store.get('sf_key');
+  $('inTts').checked = store.get('sf_tts') === '1';
+
+  // ---------- Datos para el chat local ----------
+  const A = ['Nico','Lau','Mati','Fran','Cami','Santi','Juli','Agus','Pablo','Vale','Rodri','Sofi','Lucho','Tomi','Flor','Gonza','Maxi','Euge','Dami','Cele'];
+  const B = ['_','xx','777','gamer','oficial','tv','_ok','_arg','404','xd','lol','_01','real','__','plus'];
+  const rnd = a => a[Math.floor(Math.random()*a.length)];
+  function fakeUser(){ return rnd(A) + rnd(B) + (Math.random()<.4 ? Math.floor(Math.random()*99) : ''); }
+  const COLORS = ['#ff7a7a','#ffb36b','#ffe066','#8be28b','#6bd6ff','#8fa8ff','#d28bff','#ff8bd0','#7fffd4'];
+  function colorFor(u){ let h=0; for(const c of u) h=(h*31+c.charCodeAt(0))>>>0; return COLORS[h%COLORS.length]; }
+
+  const FILLER = ['jajaja','buenas','saluden al chat','qué calidad de stream','primeroo','mandame saludo','sos un crack','🔥🔥🔥','jaja re loco','no te escucho bien','subí el volumen','qué opinan del stream?','primera vez acá y ya me gustó','dale que va','sigan sigan','épico','alguien más tiene sueño?','mirá cómo crece el chat','🤣🤣🤣','que no pare el stream'];
+  const REACTS = [
+    [/\b(hola|buenas|c[oó]mo (est[aá]n|andan)|qu[eé] tal)\b/i, ['hola!!','buenas buenas','holaaa 👋','qué onda crack','todo bien vos?']],
+    [/\b(ja+j|jeje|risa|gracioso)/i, ['JAJAJAJA','me muero 😂','jajaja pará','🤣🤣']],
+    [/\b(gracias|agradezco)\b/i, ['de nada!','gracias a vos ❤️','sos un grande']],
+    [/\b(juego|jugar|partida|gamer)\b/i, ['pasame el user','gg','qué juegazo','jugamos después?']],
+    [/\b(comer|comida|hambre|pizza|asado|mate)\b/i, ['qué comés?','pasá receta','ahora tengo hambre','el mate nunca falta 🧉']],
+    [/\b(m[uú]sica|canci[oó]n|tema|cantar)\b/i, ['poné eso','tema!!','🎵🎵🎵','cantá cantá']],
+    [/\b(electr[oó]nica|placa|circuito|pcb|arduino|esp32)\b/i, ['el ingeniero 🤓','qué nivel de nerd','enseñame','mandame DM']],
+    [/\b(chau|adi[oó]s|termino|cortamos)\b/i, ['nooo no te vayas','ya te vas??','chauuu 👋','volvé pronto']]
+  ];
+  const DON_MSG = ['sigue así crack!','saludos a toda la banda','toma pa que te compres un mate','tremendo stream','dale que se puede','un abrazo desde Córdoba','para el café ☕','gracias por el contenido'];
+  const DON_AMT = [500,1000,2000,3000,5000,10000];
+
+  // ---------- Estado ----------
+  let live = false, rec = null, camStream = null, wake = null;
+  let ttsOn = false, apiKey = '', title = '';
+  let viewers = 12, queue = [], recent = [], speechBuf = [], interim = '';
+  let lastAi = 0, aiBusy = false, aiFailedOnce = false, lastSpeechAt = 0;
+  const timers = [];
+  function every(fn, ms){ timers.push(setInterval(fn, ms)); }
+
+  // ---------- Chat ----------
+  function addMsg(u, m){
+    const el = document.createElement('div');
+    el.className = 'msg';
+    const b = document.createElement('b'); b.textContent = u; b.style.color = colorFor(u);
+    const s = document.createElement('span'); s.textContent = m;
+    el.append(b, s);
+    const chat = $('chat'); chat.appendChild(el);
+    while(chat.children.length > 30) chat.removeChild(chat.firstChild);
+    recent.push({u,m}); if(recent.length > 12) recent.shift();
+  }
+  function enqueue(u, m, d){ queue.push({u,m,d:d||0}); }
+  function pump(){
+    if(!live || !queue.length) return;
+    const x = queue.shift();
+    if(x.d > 0) showDonation(x.u, x.d, x.m); else addMsg(x.u, x.m);
+  }
+  function scheduleLoop(){
+    if(!live) return;
+    pump();
+    timers.push(setTimeout(scheduleLoop, 500 + Math.random()*1400));
+  }
+
+  // ---------- Donaciones (falsas) ----------
+  let donTimer = null;
+  function showDonation(u, amount, msg){
+    $('donA').textContent = '💸 ' + u + ' donó $' + amount.toLocaleString('es-AR');
+    $('donT').textContent = msg || '';
+    $('don').classList.add('show');
+    addMsg(u, '💸 donó $' + amount.toLocaleString('es-AR') + (msg ? ' — ' + msg : ''));
+    clearTimeout(donTimer);
+    donTimer = setTimeout(() => $('don').classList.remove('show'), 5000);
+    if(ttsOn && 'speechSynthesis' in window){
+      try{
+        const ut = new SpeechSynthesisUtterance(u + ' donó ' + amount + ' pesos. ' + (msg||''));
+        ut.lang = 'es-AR'; ut.rate = 1.05;
+        speechSynthesis.speak(ut);
+      }catch(_){ }
+    }
+  }
+
+  // ---------- Corazones ----------
+  function heart(){
+    const h = document.createElement('div');
+    h.className = 'heart';
+    h.textContent = rnd(['❤️','💖','🔥','👏','😂','💜']);
+    h.style.setProperty('--dx', (Math.random()*70-45) + 'px');
+    $('ui').appendChild(h);
+    setTimeout(() => h.remove(), 2700);
+  }
+
+  // ---------- Reacciones locales (sin IA, 0 tokens) ----------
+  function localReact(text){
+    const out = [];
+    for(const [re, answers] of REACTS){
+      if(re.test(text)){ out.push(rnd(answers)); if(out.length>=2) break; }
+    }
+    const words = text.split(/\s+/).filter(w => w.length > 4);
+    if(words.length && Math.random() < .6){
+      const w = words.sort((a,b)=>b.length-a.length)[0].replace(/[^\p{L}\p{N}]/gu,'');
+      if(w) out.push(rnd([w + '?? jaja', 'qué es "' + w + '"?', w + ' 🔥', 'habla de ' + w + ' wtf']));
+    }
+    if(!out.length) out.push(rnd(FILLER));
+    out.forEach(m => enqueue(fakeUser(), m));
+    if(Math.random() < .12) enqueue(fakeUser(), rnd(DON_MSG), rnd(DON_AMT));
+  }
+
+  // ---------- Reacciones con IA (pocos tokens) ----------
+  const SYS = 'Sos el chat de un stream en vivo argentino, es una parodia entre amigos. ' +
+    'Generá 3 a 5 comentarios MUY cortos (máx 12 palabras) de viewers distintos, con usernames inventados y jerga argentina de stream, reaccionando a lo que dijo el streamer. ' +
+    'De vez en cuando (1 de cada 4 respuestas) uno de ellos manda una donación falsa con monto en pesos argentinos y un mensaje corto. ' +
+    'Sin insultos fuertes ni contenido ofensivo. Respondé SOLO un JSON: [{"u":"username","m":"mensaje","d":0}] donde d es el monto de la donación o 0.';
+  async function aiReact(text){
+    aiBusy = true;
+    try{
+      const hist = recent.slice(-6).map(x => x.u + ': ' + x.m).join('\n');
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method:'POST',
+        headers:{
+          'content-type':'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version':'2023-06-01',
+          'anthropic-dangerous-direct-browser-access':'true'
+        },
+        body: JSON.stringify({
+          model:'claude-haiku-5-5',
+          max_tokens:300,
+          system:SYS,
+          messages:[{role:'user', content:'El streamer dijo: "' + text.slice(0,400) + '"\nChat reciente:\n' + hist + '\nDevolvé el JSON.'}]
+        })
+      });
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      const raw = (j.content && j.content[0] && j.content[0].text) || '';
+      const arr = JSON.parse(raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1));
+      arr.slice(0,6).forEach(o => {
+        if(o && o.m) enqueue(String(o.u||fakeUser()).slice(0,20), String(o.m).slice(0,90), Number(o.d)||0);
+      });
+    }catch(e){
+      localReact(text);
+      if(!aiFailedOnce){ aiFailedOnce = true; note('La IA no respondió (' + (e.message||'error') + '), uso el modo sin IA.'); }
+    }finally{ aiBusy = false; }
+  }
+
+  // ---------- Voz ----------
+  function onSpeech(t){
+    lastSpeechAt = Date.now();
+    $('heard').style.display = 'block';
+    $('heard').textContent = '🎤 ' + t.slice(-90);
+    if(apiKey){ speechBuf.push(t); }
+    else { localReact(t); }
+    viewers += Math.floor(Math.random()*4);
+    for(let i=0;i<2;i++) setTimeout(heart, i*300);
+  }
+  function startRec(){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){ note('Este navegador no tiene reconocimiento de voz. Usá Safari en iPhone.'); return; }
+    rec = new SR();
+    rec.lang = 'es-AR'; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = e => {
+      interim = '';
+      for(let i = e.resultIndex; i < e.results.length; i++){
+        const r = e.results[i];
+        if(r.isFinal){ const t = r[0].transcript.trim(); if(t) onSpeech(t); interim=''; }
+        else interim += r[0].transcript;
+      }
+    };
+    rec.onerror = e => {
+      if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){
+        live && note('Sin permiso de micrófono/dictado. Activá "Dictado" en Ajustes de iOS y permití el micrófono.');
+        rec = null;
+      }
+    };
+    rec.onend = () => {
+      if(interim.trim()){ onSpeech(interim.trim()); interim=''; }
+      if(live && rec) setTimeout(() => { try{ rec.start(); }catch(_){ } }, 250);
+    };
+    try{ rec.start(); }catch(_){ }
+  }
+
+  // ---------- Notas ----------
+  let noteT = null;
+  function note(t){ $('note').textContent = t; clearTimeout(noteT); noteT = setTimeout(() => $('note').textContent = '', 7000); }
+
+  // ---------- Iniciar / detener ----------
+  async function start(){
+    $('err').textContent = '';
+    title = $('inTitle').value.trim() || 'Charlando con el chat 🔥';
+    apiKey = $('inKey').value.trim();
+    ttsOn = $('inTts').checked;
+    store.set('sf_title', $('inTitle').value.trim());
+    store.set('sf_key', apiKey);
+    store.set('sf_tts', ttsOn ? '1' : '0');
+
+    try{
+      camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1280}, height:{ideal:720}}, audio:false});
+    }catch(e){
+      $('err').textContent = 'No pude abrir la cámara: ' + (e.message||e.name) + '. Abrilo desde Safari con https y aceptá el permiso.';
+      return;
+    }
+    $('cam').srcObject = camStream;
+    try{ await $('cam').play(); }catch(_){ }
+    try{ if(navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); }catch(_){ }
+
+    $('ttl').textContent = title;
+    $('start').style.display = 'none';
+    $('ui').style.display = 'block';
+    $('chat').innerHTML = ''; recent = []; queue = []; speechBuf = []; viewers = 12; aiFailedOnce = false;
+    live = true;
+
+    // saludo inicial del chat
+    enqueue(fakeUser(), 'buenas!! empezó el stream 🔥');
+    enqueue(fakeUser(), 'primeroo');
+    enqueue(fakeUser(), rnd(FILLER));
+
+    scheduleLoop();
+    every(() => { // charla de fondo para que el chat nunca esté muerto
+      if(Date.now() - lastSpeechAt > 5000 && queue.length < 2) enqueue(fakeUser(), rnd(FILLER));
+    }, 5500);
+    every(() => { // espectadores
+      const talking = Date.now() - lastSpeechAt < 8000;
+      viewers = Math.max(3, viewers + Math.floor(Math.random()*(talking?5:3)) - (talking?1:2));
+      $('vc').textContent = viewers.toLocaleString('es-AR');
+    }, 2500);
+    every(heart, 1700);
+    every(() => { // IA: una llamada cada ≥8 s y solo si hay algo nuevo que decir
+      if(!apiKey || aiBusy || !speechBuf.length) return;
+      if(Date.now() - lastAi < 8000) return;
+      lastAi = Date.now();
+      const txt = speechBuf.join(' '); speechBuf = [];
+      aiReact(txt);
+    }, 1000);
+    every(() => { // donación ocasional aunque no hables
+      if(Math.random() < .25) enqueue(fakeUser(), rnd(DON_MSG), rnd(DON_AMT));
+    }, 30000);
+
+    startRec();
+    note(apiKey ? 'Modo IA activado' : 'Modo sin IA (gratis)');
+  }
+
+  function stop(){
+    live = false;
+    timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers.length = 0;
+    try{ rec && (rec.onend = null, rec.stop()); }catch(_){ } rec = null;
+    try{ camStream && camStream.getTracks().forEach(t => t.stop()); }catch(_){ }
+    try{ wake && wake.release(); }catch(_){ }
+    try{ speechSynthesis.cancel(); }catch(_){ }
+    $('cam').srcObject = null;
+    $('ui').style.display = 'none';
+    $('start').style.display = 'flex';
+  }
+
+  $('goBtn').addEventListener('click', start);
+  $('stop').addEventListener('click', stop);
+  $('heartBtn').addEventListener('click', () => { for(let i=0;i<4;i++) setTimeout(heart, i*120); });
+  document.addEventListener('visibilitychange', () => { if(live && document.visibilityState==='visible' && rec){ try{ rec.start(); }catch(_){ } } });
+})();
+</script>
+</body>
+</html>
